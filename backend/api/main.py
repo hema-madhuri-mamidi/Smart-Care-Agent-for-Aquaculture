@@ -4,10 +4,10 @@
 
 import sys
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # Add the project Decision Support directory to Python's import path.
 # This matches the actual repository layout and the confirmed working imports.
@@ -17,7 +17,11 @@ if str(DECISION_SUPPORT_DIR) not in sys.path:
     sys.path.insert(0, str(DECISION_SUPPORT_DIR))
 
 # Import the existing Decision Support modules without changing their implementation.
-from decision_engine.decision_engine import evaluate_aquarium, save_decision
+from decision_engine.decision_engine import (
+    evaluate_aquarium,
+    evaluate_temperature,
+    save_decision,
+)
 from alert_generation.alert_generator import generate_alert
 from alert_generation.alert_history import save_alert
 from feeding_schedule.feeding_reminder import check_feeding_time
@@ -99,6 +103,8 @@ class DecisionRequest(BaseModel):
         default=None,
         description="Optional model prediction: Low, Medium, or High.",
     )
+
+
 class IntegratedAquariumRequest(DecisionRequest):
     """Combined request for prediction and decision evaluation."""
 
@@ -131,6 +137,54 @@ class TemperatureReadingRequest(BaseModel):
         le=50,
         description="Current aquarium water temperature in Celsius",
     )
+
+
+class ManualTemperatureTestRequest(BaseModel):
+    """Request body for an isolated test using four timestamped readings."""
+
+    readings: list[TemperatureReadingRequest] = Field(
+        ...,
+        min_length=4,
+        max_length=4,
+        description="Readings from 15, 10, and 5 minutes ago, and the current reading",
+    )
+
+    @model_validator(mode="after")
+    def validate_reading_intervals(self):
+        timestamps = [reading.timestamp for reading in self.readings]
+        for earlier, later in zip(timestamps, timestamps[1:]):
+            if (earlier.tzinfo is None) != (later.tzinfo is None):
+                raise ValueError(
+                    "All reading timestamps must use consistent timezone information."
+                )
+            if later <= earlier:
+                raise ValueError("Reading timestamps must be in chronological order.")
+            if later - earlier != timedelta(minutes=5):
+                raise ValueError(
+                    "Reading timestamps must be exactly five minutes apart."
+                )
+        return self
+
+
+class TemperatureDecisionTestRequest(BaseModel):
+    """Request body for a temporary current-versus-forecast evaluation."""
+
+    temperature: float = Field(
+        ...,
+        ge=-5,
+        le=60,
+        allow_inf_nan=False,
+        description="Current water temperature in C",
+    )
+    predicted_temperature: float = Field(
+        ...,
+        ge=-5,
+        le=60,
+        allow_inf_nan=False,
+        description="Predicted water temperature in C",
+    )
+
+
 @app.get("/api/health")
 def health_check():
     """Simple health endpoint for verifying the API is running."""
@@ -195,6 +249,49 @@ def predict_temperature(request: TemperatureReadingRequest):
             status_code=422,
             detail=str(exc),
         ) from exc
+
+
+@app.post("/api/test/predict/temperature")
+def test_temperature_prediction(request: ManualTemperatureTestRequest):
+    """Run a manual test without changing the live sensor predictor history."""
+
+    predictor = TemperaturePredictor(TEMPERATURE_MODEL_PATH)
+    try:
+        for reading in request.readings:
+            predictor.add_reading(
+                timestamp=reading.timestamp,
+                temperature=reading.water_temp,
+            )
+
+        return {
+            "prediction": predictor.predict(),
+        }
+
+    except MissingHistoryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/test/evaluate-temperature")
+def evaluate_test_temperature(request: TemperatureDecisionTestRequest):
+    """Evaluate temperature rules without live state or persistent history."""
+
+    try:
+        decision = evaluate_temperature(
+            request.temperature,
+            request.predicted_temperature,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    alert = generate_alert(decision)
+    return {
+        "decision": decision,
+        "alert": alert,
+    }
+
+
 @app.post("/api/evaluate")
 def evaluate_integrated_aquarium(request: IntegratedAquariumRequest):
     """Run temperature prediction and aquarium decision together."""
