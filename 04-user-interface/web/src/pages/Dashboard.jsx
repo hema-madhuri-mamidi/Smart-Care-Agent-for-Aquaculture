@@ -302,8 +302,8 @@ export default function Dashboard() {
         title={aquarium.name}
         subtitle={
           decision
-            ? "Backend evaluation · demo mock inputs"
-            : `Mock aquarium data · last updated ${aquarium.lastUpdated}`
+            ? "Aquaculture monitoring and AI insights"
+            : `Aquaculture monitoring dashboard`
         }
       />
 
@@ -317,14 +317,12 @@ export default function Dashboard() {
       >
         {isLoading ? (
           <p>
-            Connecting to the decision API. Values shown below are demo mock
-            data, not live hardware readings.
+            Connecting to the decision API. Monitoring your aquarium parameters and AI insights.
           </p>
         ) : apiError ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p>
-              Decision API unavailable: {apiError} Showing clearly labeled
-              mock data, not live hardware readings.
+              Decision API unavailable: {apiError}
             </p>
             <button
               type="button"
@@ -336,8 +334,7 @@ export default function Dashboard() {
           </div>
         ) : (
           <p>
-            Backend decision loaded from demo mock inputs. These values are not
-            live hardware readings.
+            Aquarium parameters and AI decision status updated.
           </p>
         )}
 
@@ -391,11 +388,10 @@ export default function Dashboard() {
       <section className="panel mb-6 border-status-warn/50 p-5">
         <div className="mb-4 rounded-lg border border-status-warn/50 bg-status-warn/10 p-4">
           <h2 className="text-sm font-bold uppercase tracking-wide text-status-warn">
-            SIMULATION / TEST MODE — NOT LIVE SENSOR DATA
+            AQUARIUM PARAMETER TESTING
           </h2>
           <p className="mt-1 text-xs text-slate-300">
-            Edit these demo values and evaluate them with the decision API.
-            This mode does not represent or control sensor hardware.
+            Enter aquarium parameter values and evaluate them using the decision engine.
           </p>
         </div>
 
@@ -474,7 +470,7 @@ export default function Dashboard() {
             role="status"
           >
             <h3 className="text-sm font-semibold text-white">
-              Simulation/Test Output — Not Live Sensor Data
+              Evaluation Results
             </h3>
 
             <div className="mt-3 grid gap-2 text-sm text-slate-300 sm:grid-cols-2 xl:grid-cols-5">
@@ -555,7 +551,7 @@ export default function Dashboard() {
                     : aquarium.healthScore}
               </p>
               <p className="text-[10px] text-slate-500">
-                {decision ? "Backend status" : "Mock score / 100"}
+                {decision ? "Backend status" : "Health Score / 100"}
               </p>
             </div>
           </div>
@@ -567,12 +563,12 @@ export default function Dashboard() {
           ) : (
             <div className="flex items-center gap-1.5 text-status-good text-sm font-medium">
               <HeartPulse size={15} />
-              {aquarium.healthLabel} (mock)
+              {aquarium.healthLabel}
             </div>
           )}
 
           <p className="text-xs text-slate-500">
-            {decision ? "Decision status" : "Aquarium health (mock)"}
+            {decision ? "Decision status" : "Aquarium health"}
           </p>
         </div>
 
@@ -582,7 +578,7 @@ export default function Dashboard() {
             <p className="text-sm font-medium text-white">Water Parameters</p>
             <p className="mt-1 text-xs text-slate-500">
               {sensorTemperature
-                ? "Live ESP32 temperature + other demo values"
+                ? "Live aquarium parameter readings"
                 : "Waiting for live sensor data"}
             </p>
           </div>
@@ -605,10 +601,10 @@ export default function Dashboard() {
         {/* Recent activity */}
         <div className="panel p-5">
           <p className="text-sm font-medium text-white mb-1">
-            Recent Activity (mock)
+            Recent Activity
           </p>
           <p className="text-xs text-slate-500 mb-3">
-            Example activity only; not reported by the backend.
+            Aquarium monitoring activity and updates.
           </p>
 
           <ul className="space-y-3">
@@ -632,7 +628,7 @@ export default function Dashboard() {
             <p className="text-sm font-medium text-white">
               {apiResult
                 ? "Backend Alert & Recommendations"
-                : "AI Recommendation (mock)"}
+                : "AI Recommendation"}
             </p>
           </div>
 

@@ -7,7 +7,7 @@
 // =========================================================================
 
 export const aquarium = {
-  name: "Ocean World Aquarium",
+  name: "Smart Care Agent for Aquaculture",
   online: true,
   healthScore: 92,
   healthLabel: "Healthy",
