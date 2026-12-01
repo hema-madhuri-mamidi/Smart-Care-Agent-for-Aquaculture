@@ -5,7 +5,10 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from decision_engine import decision_engine
-from decision_engine.decision_engine import evaluate_aquarium
+from decision_engine.decision_engine import (
+    evaluate_aquarium,
+    evaluate_temperature,
+)
 
 
 class TestDecisionEngine(unittest.TestCase):
@@ -137,6 +140,54 @@ class TestDecisionEngine(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["status"], result["status"])
         self.assertEqual(rows[0]["risk_level"], result["risk_level"])
+
+
+class TestTemperatureOnlyDecision(unittest.TestCase):
+
+    def test_rising_falling_and_stable_in_range_forecasts_remain_low_risk(self):
+        readings = (
+            (25.0, 29.0),
+            (29.0, 25.0),
+            (27.0, 27.0),
+        )
+
+        for current_temperature, predicted_temperature in readings:
+            with self.subTest(
+                current=current_temperature,
+                predicted=predicted_temperature,
+            ):
+                result = evaluate_temperature(
+                    current_temperature,
+                    predicted_temperature,
+                )
+                self.assertEqual(result["status"], "Normal")
+                self.assertEqual(result["risk_level"], "Low")
+
+    def test_forecast_outside_configured_temperature_range_warns(self):
+        for predicted_temperature in (23.9, 30.1):
+            with self.subTest(predicted=predicted_temperature):
+                result = evaluate_temperature(27.0, predicted_temperature)
+                self.assertEqual(result["status"], "Warning")
+                self.assertEqual(result["risk_level"], "Medium")
+                self.assertIn(
+                    "Forecast temperature is outside the configured range",
+                    result["reasons"][0],
+                )
+                self.assertEqual(
+                    result["recommendations"],
+                    [
+                        "Recheck the sensor and inspect temperature-control equipment."
+                    ],
+                )
+
+    def test_current_temperature_warning_is_not_hidden_by_safe_forecast(self):
+        result = evaluate_temperature(23.0, 27.0)
+
+        self.assertEqual(result["risk_level"], "Medium")
+        self.assertIn(
+            "Current temperature is outside the configured range.",
+            result["reasons"],
+        )
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import { aquarium, parameters, aiAgent, automationHistory } from "../data/mockDa
 import { HeartPulse, Sparkles } from "lucide-react";
 import StatusBadge from "../components/StatusBadge.jsx";
 import {
+  evaluateDecision,
   evaluateDecisionWithPrediction,
   getSensorStatus,
 } from "../services/aquariumApi.js";
@@ -33,6 +34,16 @@ export default function Dashboard() {
   const [retryCount, setRetryCount] = useState(0);
   const [sensorStatus, setSensorStatus] = useState(null);
   const [sensorStatusError, setSensorStatusError] = useState("");
+  const [simulationReadings, setSimulationReadings] = useState({
+    ph: String(mockReadings.ph),
+    temperature: String(mockReadings.temperature),
+    dissolved_oxygen: String(mockReadings.dissolved_oxygen),
+    ammonia: String(mockReadings.ammonia),
+    water_level: String(mockReadings.water_level),
+  });
+  const [simulationResult, setSimulationResult] = useState(null);
+  const [simulationError, setSimulationError] = useState("");
+  const [isSimulationLoading, setIsSimulationLoading] = useState(false);
   useEffect(() => {
     let isCurrentRequest = true;
     setIsLoading(true);
@@ -88,6 +99,73 @@ export default function Dashboard() {
     window.clearInterval(intervalId);
   };
 }, []);
+
+  function handleSimulationReadingChange(event) {
+    const { name, value } = event.target;
+    setSimulationReadings((currentReadings) => ({
+      ...currentReadings,
+      [name]: value,
+    }));
+  }
+
+  async function handleSimulationEvaluate(event) {
+    event.preventDefault();
+    setSimulationError("");
+    setSimulationResult(null);
+
+    const fields = [
+      "ph",
+      "temperature",
+      "dissolved_oxygen",
+      "ammonia",
+      "water_level",
+    ];
+    const readings = {};
+
+    for (const field of fields) {
+      const value = simulationReadings[field];
+      if (value.trim() === "" || !Number.isFinite(Number(value))) {
+        setSimulationError("Enter a numeric value for every simulated reading.");
+        return;
+      }
+      readings[field] = Number(value);
+    }
+
+    if (readings.ph < 0 || readings.ph > 14) {
+      setSimulationError("pH must be between 0 and 14.");
+      return;
+    }
+    if (readings.temperature < -5 || readings.temperature > 60) {
+      setSimulationError("Temperature must be between -5 and 60 °C.");
+      return;
+    }
+    if (readings.dissolved_oxygen < 0) {
+      setSimulationError("Dissolved oxygen cannot be negative.");
+      return;
+    }
+    if (readings.ammonia < 0) {
+      setSimulationError("Ammonia cannot be negative.");
+      return;
+    }
+    if (readings.water_level < 0 || readings.water_level > 100) {
+      setSimulationError("Water level must be between 0 and 100%.");
+      return;
+    }
+
+    setIsSimulationLoading(true);
+    try {
+      const result = await evaluateDecision(readings);
+      setSimulationResult({ readings, ...result });
+    } catch (error) {
+      setSimulationError(
+        error instanceof Error
+          ? error.message
+          : "Unable to evaluate simulated readings."
+      );
+    } finally {
+      setIsSimulationLoading(false);
+    }
+  }
 
   const decision = apiResult?.decision;
   const temperaturePrediction = apiResult?.temperature_prediction;
@@ -195,6 +273,104 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      <section className="panel mb-6 border-status-warn/50 p-5">
+        <div className="mb-4 rounded-lg border border-status-warn/50 bg-status-warn/10 p-4">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-status-warn">
+            SIMULATION / TEST MODE — NOT LIVE SENSOR DATA
+          </h2>
+          <p className="mt-1 text-xs text-slate-300">
+            Edit these demo values and evaluate them with the decision API. This mode does not represent or control sensor hardware.
+          </p>
+        </div>
+
+        <form onSubmit={handleSimulationEvaluate}>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            {[
+              { key: "ph", label: "pH", min: 0, max: 14, step: "any" },
+              { key: "temperature", label: "Temperature (°C)", min: -5, max: 60, step: "any" },
+              { key: "dissolved_oxygen", label: "Dissolved Oxygen (mg/L)", min: 0, step: "any" },
+              { key: "ammonia", label: "Ammonia (mg/L)", min: 0, step: "any" },
+              { key: "water_level", label: "Water Level (%)", min: 0, max: 100, step: "any" },
+            ].map((field) => (
+              <label
+                key={field.key}
+                htmlFor={`simulation-${field.key}`}
+                className="text-xs text-slate-300"
+              >
+                {field.label}
+                <input
+                  id={`simulation-${field.key}`}
+                  name={field.key}
+                  type="number"
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  value={simulationReadings[field.key]}
+                  onChange={handleSimulationReadingChange}
+                  className="mt-1.5 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-white outline-none focus:border-aqua-500"
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={isSimulationLoading}
+              className="rounded-lg bg-aqua-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-aqua-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSimulationLoading ? "Evaluating..." : "Evaluate"}
+            </button>
+            {simulationError && (
+              <p className="text-sm text-status-warn" role="alert">
+                {simulationError}
+              </p>
+            )}
+          </div>
+        </form>
+
+        {simulationResult && (
+          <div className="mt-5 rounded-xl border border-aqua-300/30 bg-aqua-300/5 p-4" role="status">
+            <h3 className="text-sm font-semibold text-white">
+              Simulation/Test Output — Not Live Sensor Data
+            </h3>
+            <div className="mt-3 grid gap-2 text-sm text-slate-300 sm:grid-cols-2 xl:grid-cols-5">
+              <p>pH: {simulationResult.readings.ph}</p>
+              <p>Temperature: {simulationResult.readings.temperature} °C</p>
+              <p>Dissolved Oxygen: {simulationResult.readings.dissolved_oxygen} mg/L</p>
+              <p>Ammonia: {simulationResult.readings.ammonia} mg/L</p>
+              <p>Water Level: {simulationResult.readings.water_level}%</p>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <StatusBadge label={`Risk: ${simulationResult.decision.risk_level}`} />
+              <StatusBadge label={simulationResult.alert.priority} />
+              <span className="text-sm text-slate-300">{simulationResult.alert.message}</span>
+            </div>
+
+            {Array.isArray(simulationResult.decision.reasons) && (
+              <div className="mt-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Reasons</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-300">
+                  {simulationResult.decision.reasons.map((reason, index) => (
+                    <li key={`${index}-${reason}`}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Recommendations</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-300">
+                {simulationResult.decision.recommendations.map((recommendation, index) => (
+                  <li key={`${index}-${recommendation}`}>{recommendation}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </section>
 
       <div className="grid lg:grid-cols-[280px_1fr] gap-5 mb-6">
         {/* Decision status, or the existing mock health score when offline */}

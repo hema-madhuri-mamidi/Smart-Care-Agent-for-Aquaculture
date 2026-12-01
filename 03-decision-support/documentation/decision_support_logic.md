@@ -32,7 +32,7 @@ The prototype generates reasons and recommendations for detected conditions.
 
 The decision engine accepts an optional `predicted_temperature` value. If the supplied prediction is outside the configured temperature range, it generates a warning and identifies the condition as a forecast rather than a confirmed reading.
 
-The trained predictive model has not yet been verified as connected to this input. Until that integration is tested, the prediction must be treated as a supplied demonstration value.
+The manual Temperature Model Testing workflow sends the model-produced forecast and the entered current temperature to a temperature-only evaluation. It reuses the same current and forecast temperature rules without supplying or fabricating other water-quality readings. This temporary evaluation does not save decision or alert history and does not change live sensor workflows.
 
 ## 4. Decision Process
 
@@ -76,8 +76,10 @@ A FastAPI service is available through `backend/api/main.py`.
 
 - `GET /api/health` checks whether the API is running.
 - `POST /api/decision` accepts aquarium readings, evaluates the decision, generates an alert, saves decision and alert history, and returns the results.
+- `POST /api/test/predict/temperature` predicts from four manually entered timestamped readings using a fresh predictor instance.
+- `POST /api/test/evaluate-temperature` accepts `temperature` and `predicted_temperature`, applies only the existing temperature rules, and returns a decision and generated alert without saving history.
 
-The health endpoint and decision endpoint were tested successfully with Normal, Warning, and Critical example inputs.
+The health endpoint and decision endpoint were tested successfully with Normal, Warning, and Critical example inputs. The temporary temperature evaluation is separate from `/api/decision` and does not call either history-saving function.
 
 The API returns its results to the caller. Successful API responses do not establish that a dashboard or phone notification service is connected.
 
@@ -89,6 +91,8 @@ The following behaviors have been tested during prototype development:
 - pH and temperature warning scenarios.
 - Critically low dissolved oxygen.
 - Prediction-aware temperature warning.
+- Temperature-only manual evaluation for rising, falling, and stable in-range examples, plus forecasts outside the configured range.
+- Temporary temperature decision and alert generation without persistent history writes.
 - Missing or invalid reading handling in decision-engine tests.
 - Decision and alert history saving.
 - Feeding reminder generation.
@@ -101,7 +105,7 @@ These tests establish prototype behavior only. They do not establish live sensor
 
 - The current tests use demonstration readings rather than verified live sensor data.
 - Thresholds require validation for the target fish species and aquarium.
-- The trained predictive model connection has not yet been verified.
+- The temporary manual temperature workflow does not represent live sensor prediction or a complete multi-parameter aquarium assessment.
 - Live sensor integration has not yet been verified.
 - Dashboard display and phone notification delivery have not been verified as part of this module.
 - Final regression testing and documentation review should be completed before declaring the module finished.
