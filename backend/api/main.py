@@ -5,13 +5,15 @@
 import sys
 from pathlib import Path
 from datetime import datetime
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from dotenv import load_dotenv
 
 # Add the project Decision Support directory to Python's import path.
 # This matches the actual repository layout and the confirmed working imports.
 ROOT_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT_DIR / ".env")
 DECISION_SUPPORT_DIR = ROOT_DIR / "03-decision-support"
 if str(DECISION_SUPPORT_DIR) not in sys.path:
     sys.path.insert(0, str(DECISION_SUPPORT_DIR))
@@ -25,6 +27,7 @@ from backend.predictive_models.temperature_predictor import (
     TemperaturePredictor,
     MissingHistoryError,
 )
+from backend.notifications.telegram_notifier import send_telegram_notification
 # Initialize the trained temperature prediction model.
 TEMPERATURE_MODEL_PATH = (
     ROOT_DIR / "backend" / "predictive_models" / "models"
@@ -274,7 +277,10 @@ def feeding_reminder(request: FeedingReminderRequest):
             detail=str(exc),
         ) from exc
 @app.post("/api/decision")
-def evaluate_decision(request: DecisionRequest):
+def evaluate_decision(
+    request: DecisionRequest,
+    background_tasks: BackgroundTasks,
+):
     """
     Accept aquarium readings and return the decision plus alert output.
     This uses the existing evaluate_aquarium() and generate_alert() functions.
@@ -302,6 +308,17 @@ def evaluate_decision(request: DecisionRequest):
     # Save history in the same way as the standalone prototype does.
     save_decision(decision)
     save_alert(alert)
+
+    if (
+        decision.get("risk_level") == "High"
+        or decision.get("status") == "Critical"
+        or alert.get("priority") == "CRITICAL"
+    ):
+        background_tasks.add_task(
+            send_telegram_notification,
+            decision,
+            alert,
+        )
 
     return {
         "decision": decision,
