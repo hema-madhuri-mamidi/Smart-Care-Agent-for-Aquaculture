@@ -12,6 +12,8 @@ const TEMPERATURE_PREDICTION_ENDPOINT =
   "http://127.0.0.1:8000/api/predict/temperature";
 const INTEGRATED_EVALUATION_ENDPOINT =
   "http://127.0.0.1:8000/api/evaluate";
+const SENSOR_TEMPERATURE_ENDPOINT =
+  "http://127.0.0.1:8000/api/sensor/temperature";
 export async function predictTemperature(reading) {
   const response = await fetch(TEMPERATURE_PREDICTION_ENDPOINT, {
     method: "POST",
@@ -167,6 +169,17 @@ export async function getSensorStatus() {
 
   if (!["waiting", "connected", "stale"].includes(result?.status)) {
     throw new Error("Invalid sensor status response.");
+  }
+
+  return result;
+}
+export async function getSensorTemperature() {
+  const response = await fetch(SENSOR_TEMPERATURE_ENDPOINT);
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(
+      result?.detail || "Unable to fetch ESP32 temperature readings."
+    );
   }
 
   return result;
