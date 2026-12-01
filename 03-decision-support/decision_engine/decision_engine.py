@@ -19,6 +19,78 @@ DEFAULT_LIMITS = {
 }
 
 
+def _current_temperature_issue(temperature, cfg):
+    if not cfg["temperature_min"] <= temperature <= cfg["temperature_max"]:
+        return (
+            "Medium",
+            "Current temperature is outside the configured range.",
+            "Verify the reading and inspect the heater or cooling equipment.",
+        )
+    return None
+
+
+def _forecast_temperature_issue(temperature, cfg):
+    if not cfg["temperature_min"] < temperature < cfg["temperature_max"]:
+        return (
+            "Medium",
+            "Forecast temperature is outside the configured range; this is a prediction, not a confirmed condition.",
+            "Recheck the sensor and inspect temperature-control equipment.",
+        )
+    return None
+
+
+def evaluate_temperature(current_temperature, predicted_temperature, limits=None):
+    """Evaluate only current and predicted temperature with the shared rules."""
+
+    try:
+        current_temperature = float(current_temperature)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid numeric reading: temperature") from exc
+
+    if current_temperature < -5 or current_temperature > 60:
+        raise ValueError(
+            "Temperature reading is outside the accepted input range."
+        )
+
+    try:
+        predicted_temperature = float(predicted_temperature)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            "Invalid numeric reading: predicted_temperature"
+        ) from exc
+
+    if not -5 <= predicted_temperature <= 60:
+        raise ValueError(
+            "Predicted temperature is outside the accepted input range."
+        )
+
+    cfg = {**DEFAULT_LIMITS, **(limits or {})}
+    issues = [
+        issue
+        for issue in (
+            _current_temperature_issue(current_temperature, cfg),
+            _forecast_temperature_issue(predicted_temperature, cfg),
+        )
+        if issue is not None
+    ]
+
+    reasons = [issue[1] for issue in issues]
+    recommendations = [issue[2] for issue in issues]
+    if not issues:
+        reasons.append("No configured rule was triggered.")
+        recommendations.append("Continue monitoring aquarium conditions.")
+
+    return {
+        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "status": "Warning" if issues else "Normal",
+        "risk_level": "Medium" if issues else "Low",
+        "readings": {"temperature": current_temperature},
+        "predicted_temperature": predicted_temperature,
+        "reasons": reasons,
+        "recommendations": recommendations,
+    }
+
+
 def evaluate_aquarium(
     readings,
     predicted_temperature=None,
@@ -76,12 +148,12 @@ def evaluate_aquarium(
             "Recheck the pH sensor and verify water conditions before correcting them."
         )
 
-    if not cfg["temperature_min"] <= values["temperature"] <= cfg["temperature_max"]:
-        add_issue(
-            "Medium",
-            "Current temperature is outside the configured range.",
-            "Verify the reading and inspect the heater or cooling equipment."
-        )
+    current_temperature_issue = _current_temperature_issue(
+        values["temperature"],
+        cfg,
+    )
+    if current_temperature_issue:
+        add_issue(*current_temperature_issue)
 
     if values["dissolved_oxygen"] < cfg["oxygen_critical"]:
         add_issue(
@@ -113,12 +185,12 @@ def evaluate_aquarium(
     if predicted_temperature is not None:
         if not -5 <= predicted_temperature <= 60:
             raise ValueError("Predicted temperature is outside the accepted input range.")
-        if not cfg["temperature_min"] < predicted_temperature < cfg["temperature_max"]:
-            add_issue(
-                "Medium",
-                "Forecast temperature is outside the configured range; this is a prediction, not a confirmed condition.",
-                "Recheck the sensor and inspect temperature-control equipment."
-            )
+        forecast_temperature_issue = _forecast_temperature_issue(
+            predicted_temperature,
+            cfg,
+        )
+        if forecast_temperature_issue:
+            add_issue(*forecast_temperature_issue)
 
     # Optional output from the trained ML model.
     # The model itself is not implemented in this module.
