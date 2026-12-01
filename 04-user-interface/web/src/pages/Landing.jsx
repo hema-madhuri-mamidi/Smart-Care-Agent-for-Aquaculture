@@ -1,3 +1,4 @@
+
 import { Link } from "react-router-dom";
 import { Fish, Activity, BrainCircuit, Sliders, ArrowRight } from "lucide-react";
 import AquariumBackground from "../components/AquariumBackground.jsx";
@@ -20,7 +21,7 @@ export default function Landing() {
             <div className="h-8 w-8 rounded-lg bg-aqua-600 flex items-center justify-center">
               <Fish size={18} />
             </div>
-            <span className="font-display font-semibold">Smart Aquarium</span>
+            <span className="font-display font-semibold">SMART CARE AGENT FOR AQUACULTURE</span>
           </div>
           <nav className="hidden md:flex items-center gap-8 text-sm text-slate-300">
             <a href="#home" className="hover:text-white">Home</a>
@@ -40,7 +41,7 @@ export default function Landing() {
           <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-tight">
             <span className="text-aqua-300">AI-Powered</span>
             <br />
-            Smart Aquarium
+            SMART CARE AGENT FOR AQUACULTURE
           </h1>
           <p className="mt-5 text-slate-300 text-base sm:text-lg max-w-xl">
             Intelligent monitoring, prediction and automatic aquarium management.
@@ -72,6 +73,13 @@ export default function Landing() {
           Smart Aquarium is a frontend demo of an AI-assisted aquaculture management dashboard.
         </section>
       </div>
+
+      {/* Footer - added without changing the existing design */}
+      <footer className="relative z-10 border-t border-white/10 px-6 py-5 text-center">
+        <p className="text-sm text-slate-300">
+          Designed and Developed by Team Smart Care Agent for Aquaculture
+        </p>
+      </footer>
     </div>
   );
 }
